@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Light is the base. useTheme puts the `dark` class on <html>; tailwind.config darkMode: 'class' turns it into `:is(.dark *)` */
+:root {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 font-sans transition-colors duration-300 dark:bg-slate-950 dark:text-slate-100;
+}
+
+.font-mono {
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shared modal backdrop & spring scale transitions */
+.liquid-backdrop-enter-active,
+.liquid-backdrop-leave-active {
+  transition: opacity 220ms ease-out;
+}
+.liquid-backdrop-enter-from,
+.liquid-backdrop-leave-to {
+  opacity: 0;
+}
+
+.liquid-modal-enter-active {
+  transition: opacity 260ms ease-out, transform 320ms cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+.liquid-modal-leave-active {
+  transition: opacity 180ms ease-in, transform 180ms ease-in;
+}
+.liquid-modal-enter-from,
+.liquid-modal-leave-to {
+  opacity: 0;
+  transform: translateY(16px) scale(0.95);
+}
+
+.fade-scale-enter-active,
+.fade-scale-leave-active {
+  transition: opacity 180ms ease, transform 200ms ease;
+}
+.fade-scale-enter-from,
+.fade-scale-leave-to {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+/* Lock outer document scroll when the fixed mobile app shell is mounted so only the active pane scrolls */
+html.mobile-shell-lock,
+body.mobile-shell-lock {
+  overflow: hidden !important;
+  height: 100% !important;
+  width: 100% !important;
+  overscroll-behavior: none !important;
+}
+
+.mobile-scroll-pane {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+/* Lock mobile input font-size and touch-action to prevent browser auto-zoom and pinch-zoom */
+@media screen and (max-width: 768px) {
+  html,
+  body {
+    touch-action: manipulation;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+    touch-action: manipulation;
+  }
+}
