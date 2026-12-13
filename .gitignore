@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Generated files
+dist/
+.nuxt/
+.output/
+.data/
+.nitro/
+.cache/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# Database backups
+*.backup
+*.dump
+*.sqlite
+*.sqlite3
+
+# Editor configuration
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local backups
+SecureBank-backup-*/
+SecureBank-preview-*/
+*.zip
+
+# Credentials
+*.pem
+*.key
