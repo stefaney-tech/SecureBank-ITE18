@@ -1,0 +1,356 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  TELLER
+  ADMIN
+}
+
+enum AccountCategory {
+  DEPOSIT
+  CREDIT
+  LOAN
+}
+
+enum AccountStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+}
+
+enum TxnType {
+  QR_PAYMENT
+  CASHBACK
+  MOBILE_LOAD
+  BILLS_PAYMENT
+  CREDIT_REPAYMENT
+  CARD_PAYMENT
+  TRANSFER
+  DEPOSIT
+  WITHDRAWAL
+  FEE
+  INTEREST
+  LOAN_DISBURSEMENT
+  LOAN_REPAYMENT
+}
+
+enum TxnStatus {
+  PENDING
+  POSTED
+  FAILED
+  REVERSED
+}
+
+enum Direction {
+  DEBIT
+  CREDIT
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  applications   CreditApplication[]
+  facility       CreditAccount?
+  alerts         Notification[]
+  devices        DeviceToken[]
+  sessions       BankSession[]
+  profile        Json?
+  sessionVersion Int                 @default(0)
+  id             BigInt              @id @default(autoincrement())
+  email          String              @unique
+  passwordHash   String
+  fullName       String
+  phone          String?
+  role           Role                @default(CUSTOMER)
+  isActive       Boolean             @default(true)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime            @updatedAt @db.Timestamptz(3)
+
+  accounts      Account[]
+  makerRequests MakerCheckerRequest[] @relation("Maker")
+  approverReqs  MakerCheckerRequest[] @relation("Approver")
+
+  @@map("users")
+}
+
+model AccountProducts {
+  id             BigInt          @id @default(autoincrement())
+  productCode    String          @unique
+  productName    String
+  category       AccountCategory
+  interestRate   Decimal         @db.Decimal(8, 5)
+  minimumBalance Decimal         @db.Decimal(18, 2)
+  isActive       Boolean         @default(true)
+
+  accounts Account[]
+
+  @@map("account_products")
+}
+
+model Account {
+  cards           Card[]
+  applications    CreditApplication[]
+  loans           Loan[]
+  id              BigInt              @id @default(autoincrement())
+  userId          BigInt?
+  productId       BigInt
+  accountNumber   String              @unique
+  accountCategory AccountCategory
+  balance         Decimal             @default(0) @db.Decimal(18, 2)
+  status          AccountStatus       @default(ACTIVE)
+  createdAt       DateTime            @default(now()) @db.Timestamptz(3)
+
+  user    User?           @relation(fields: [userId], references: [id])
+  product AccountProducts @relation(fields: [productId], references: [id])
+
+  ledgerEntries       LedgerEntry[]
+  fromTxns            Transaction[]       @relation("FromAccount")
+  toTxns              Transaction[]       @relation("ToAccount")
+  withdrawalLogs      WithdrawalLog[]
+  policyBeneficiaries PolicyBeneficiary[]
+
+  @@map("accounts")
+}
+
+model Transaction {
+  description   String    @default("")
+  reqId         String?   @unique
+  loanId        String?
+  dedup         String?   @unique
+  id            BigInt    @id @default(autoincrement())
+  reference     String    @unique @default(uuid())
+  txnType       TxnType
+  status        TxnStatus @default(PENDING)
+  amount        Decimal   @db.Decimal(18, 2)
+  fromAccountId BigInt?
+  toAccountId   BigInt?
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  fromAccount   Account?      @relation("FromAccount", fields: [fromAccountId], references: [id])
+  toAccount     Account?      @relation("ToAccount", fields: [toAccountId], references: [id])
+  ledgerEntries LedgerEntry[]
+
+  @@map("transactions")
+}
+
+model LedgerEntry {
+  id            BigInt    @id @default(autoincrement())
+  transactionId BigInt
+  accountId     BigInt
+  direction     Direction
+  amount        Decimal   @db.Decimal(18, 2)
+  balanceAfter  Decimal   @db.Decimal(18, 2)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  account     Account     @relation(fields: [accountId], references: [id])
+
+  @@map("ledger_entries")
+}
+
+model WithdrawalLog {
+  id        BigInt   @id @default(autoincrement())
+  accountId BigInt
+  amount    Decimal  @db.Decimal(18, 2)
+  channel   String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  account Account @relation(fields: [accountId], references: [id])
+
+  @@map("withdrawal_logs")
+}
+
+model PolicyBeneficiary {
+  id             BigInt @id @default(autoincrement())
+  accountId      BigInt
+  name           String
+  primaryShare   Int    @default(70)
+  secondaryShare Int    @default(30)
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@map("policy_beneficiaries")
+}
+
+model MakerCheckerRequest {
+  id         BigInt        @id @default(autoincrement())
+  actionType String
+  payload    Json
+  status     RequestStatus @default(PENDING)
+  makerId    BigInt
+  approverId BigInt?
+  createdAt  DateTime      @default(now()) @db.Timestamptz(3)
+
+  maker    User  @relation("Maker", fields: [makerId], references: [id])
+  approver User? @relation("Approver", fields: [approverId], references: [id])
+
+  @@map("maker_checker_requests")
+}
+
+model Loan {
+  creditAccountId       String?
+  facility              CreditAccount? @relation(fields: [creditAccountId], references: [id])
+  disbursementAccountId BigInt?
+  account               Account?       @relation(fields: [disbursementAccountId], references: [id])
+  installments          Installment[]
+  principalLeft         Decimal?       @db.Decimal(18, 2)
+  id                    String         @id @default(uuid())
+  owner                 BigInt
+  kind                  String
+  principal             Decimal        @db.Decimal(18, 2)
+  remaining             Decimal        @db.Decimal(18, 2)
+  rate                  Decimal        @db.Decimal(6, 2)
+  months                Int
+  due                   DateTime?      @db.Timestamptz(3)
+  status                String
+  created               DateTime       @default(now()) @db.Timestamptz(3)
+}
+
+model Card {
+  accountId       BigInt?
+  account         Account?       @relation(fields: [accountId], references: [id])
+  fundingType     String         @default("DEBIT")
+  creditAccountId String?
+  facility        CreditAccount? @relation(fields: [creditAccountId], references: [id])
+  id              String         @id @default(uuid())
+  owner           BigInt
+  details         Json
+}
+
+model Audit {
+  id        Int      @id @default(autoincrement())
+  user      String
+  action    String
+  detail    String
+  timestamp DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model BankSession {
+  id           String    @id @default(uuid()) @map("session_id") @db.Uuid
+  userId       BigInt    @map("user_id")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastActiveAt DateTime  @map("last_active_at") @db.Timestamptz(3)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  active       Boolean   @default(true) @map("is_active")
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  reason       String?   @map("revocation_reason")
+
+  @@index([active, expiresAt])
+  @@map("bank_sessions")
+}
+
+model CreditApplication {
+  id               String         @id @default(uuid())
+  userId           BigInt
+  user             User           @relation(fields: [userId], references: [id])
+  accountId        BigInt
+  account          Account        @relation(fields: [accountId], references: [id])
+  requestedLimit   Decimal        @db.Decimal(18, 2)
+  recommendedLimit Decimal        @db.Decimal(18, 2)
+  approvedLimit    Decimal?       @db.Decimal(18, 2)
+  riskTier         String
+  assessment       Json
+  status           String         @default("PENDING")
+  reviewedBy       BigInt?
+  createdAt        DateTime       @default(now()) @db.Timestamptz(3)
+  reviewedAt       DateTime?      @db.Timestamptz(3)
+  facility         CreditAccount?
+
+  @@map("credit_applications")
+}
+
+model CreditAccount {
+  id              String            @id @default(uuid())
+  userId          BigInt            @unique
+  user            User              @relation(fields: [userId], references: [id])
+  applicationId   String            @unique
+  application     CreditApplication @relation(fields: [applicationId], references: [id])
+  creditLimit     Decimal           @db.Decimal(18, 2)
+  cardOutstanding Decimal           @default(0) @db.Decimal(18, 2)
+  status          String            @default("ACTIVE")
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  cards           Card[]
+  loans           Loan[]
+  entries         CreditEntry[]
+
+  @@map("credit_accounts")
+}
+
+model CreditEntry {
+  id              String        @id @default(uuid())
+  creditAccountId String
+  facility        CreditAccount @relation(fields: [creditAccountId], references: [id])
+  amount          Decimal       @db.Decimal(18, 2)
+  kind            String
+  reference       String        @unique
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@map("credit_entries")
+}
+
+model Installment {
+  id        Int      @id @default(autoincrement())
+  loanId    String
+  loan      Loan     @relation(fields: [loanId], references: [id])
+  number    Int
+  due       DateTime @db.Date
+  principal Decimal  @db.Decimal(18, 2)
+  interest  Decimal  @db.Decimal(18, 2)
+  paid      Decimal  @default(0) @db.Decimal(18, 2)
+  settled   Boolean  @default(false)
+
+  @@unique([loanId, number])
+  @@map("loan_amortizations")
+}
+
+model Notification {
+  id          Int      @id @default(autoincrement())
+  userId      BigInt   @map("user_id")
+  user        User     @relation(fields: [userId], references: [id])
+  category    String
+  title       String
+  body        String
+  referenceId String   @map("reference_id")
+  isRead      Boolean  @default(false) @map("is_read")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  eventId     String   @unique
+  eventType   String
+  delivery    String   @default("PENDING")
+  attempts    Int      @default(0)
+  retryAt     DateTime @default(now()) @db.Timestamptz(3)
+  highRisk    Boolean  @default(false)
+
+  @@index([userId, isRead, id])
+  @@map("notifications")
+}
+
+model DeviceToken {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  userId    BigInt   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id])
+  platform  String
+  sessionId String
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("device_tokens")
+}
+
+model Operation {
+  key       String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("bank_operations")
+}
