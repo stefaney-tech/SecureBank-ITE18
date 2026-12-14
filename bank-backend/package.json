@@ -7,7 +7,8 @@
   "license": "UNLICENSED",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "start": "node --env-file=.env dist/main.js",
+    "start": "node dist/main.js",
+    "start:local": "node --env-file=.env dist/main.js",
     "start:dev": "node --env-file=.env -r ts-node/register src/main.ts",
     "seed": "node --env-file=.env -r ts-node/register prisma/seed.ts",
     "test": "node --env-file=.env smoke.mjs"

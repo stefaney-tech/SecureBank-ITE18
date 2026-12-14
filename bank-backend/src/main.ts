@@ -727,13 +727,31 @@ class Api {
 class App {}
 async function start() {
   const app = await NestFactory.create(App);
+
   app.use(helmet());
+  app.enableCors({
+    origin: true,
+    credentials: true,
+  });
   app.useGlobalGuards(new SessionGuard());
+
   setInterval(
     () => sweep().catch(() => console.error("Session cleanup failed")),
     15000,
   ).unref();
-  await db.$connect();
+
+  // Bind port FIRST so Render port scan succeeds even if DB is slow to wake
+  const port = Number(process.env.PORT || 5000);
+  await app.listen(port, "0.0.0.0");
+
+  // Connect DB non-blocking / error tolerant
+  try {
+    await db.$connect();
+    console.log("✅ Connected to Supabase PostgreSQL");
+  } catch (err) {
+    console.error("❌ Initial DB connection failed:", err);
+  }
+
   let last = "",
     busy = false;
   async function tick() {
@@ -754,6 +772,5 @@ async function start() {
   }
   void tick();
   setInterval(tick, 30000).unref();
-  await app.listen(Number(process.env.PORT || 5000), "127.0.0.1");
 }
 start();
