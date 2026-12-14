@@ -2,8 +2,6 @@
 node_modules/
 
 # Environment variables
-.env
-.env.*
 !.env.example
 
 # Generated files
@@ -27,7 +25,6 @@ coverage/
 *.sqlite3
 
 # Editor configuration
-.vscode/
 .idea/
 
 # Operating system files
@@ -42,3 +39,4 @@ SecureBank-preview-*/
 # Credentials
 *.pem
 *.key
+config.bat
